@@ -9,7 +9,7 @@ struct SplashView: View {
             VStack(spacing: 4) {
                 BotanicalMark(tint: Theme.paper).frame(width: 132, height: 132)
                     .scaleEffect(revealed ? 1 : 0.86).opacity(revealed ? 1 : 0.3)
-                Text("RootFugue").font(.system(.largeTitle, design: .serif, weight: .semibold)).foregroundStyle(Theme.paper)
+                Text("Root Fugue").font(.system(.largeTitle, design: .serif, weight: .semibold)).foregroundStyle(Theme.paper)
                 Text("THE PROPAGATION FIELDBOOK").font(.caption.weight(.medium)).tracking(2).foregroundStyle(Theme.olive)
             }.padding()
         }

@@ -1,10 +1,10 @@
 # RootFugue — Individual specification
 
-- Bundle ID: com.fablebanyan.rootfugue; display name: RootFugue; iOS 18+, SwiftUI/MVVM; entirely offline; English.
+- Bundle ID: com.fablebanyan.rootfugue; display name: Root Fugue; iOS 18+, SwiftUI/MVVM; core functionality offline; English.
 - Audience: houseplant growers who propagate cuttings and want to learn which medium works for their own plants.
 - Flow: create a named cutting and select species/method/date → add observations → record first roots and transplant/failure → compare recorded outcomes by method → plan another trial.
 - Distinctive feature: propagation field trials with chronological milestone timeline and a method comparison computed entirely from user's own records, not purported predictions or claimed botanical advice.
-- No account, tracking, webview, network, ads, or remote configuration.
+- No account, tracking, ads, or remote configuration. The optional Privacy Policy viewer is the only online feature.
 
 ## Screens
 | Screen | Purpose | Actions | States |
@@ -36,3 +36,6 @@ Botanical editorial field journal: paper ivory #F4EDD9 background, deep forest #
 - AC-08: Debug and Release builds, unit tests and UI flow, privacy manifest.
 - AC-09: stage chronological transition, failure and undo; no future milestone; comparison updates immediately.
 - AC-10: units switch to inches, persists, converted measurements consistent.
+
+## Privacy policy
+Settings opens an in-app WKWebView at https://youngkkid.github.io/ios-app-privacy-policies/root-fugue/ only after an explicit selection. Read offline opens the byte-identical bundled policy without a network request. Failed navigation falls back to the local policy and allows retry. Website storage is nonpersistent, content JavaScript disabled, and only explicit HTTPS link taps may open the system browser. Core app records stay local; no account or tracking.

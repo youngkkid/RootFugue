@@ -41,7 +41,7 @@ struct DashboardView: View {
     @State private var creating = false
     var body: some View {
         FieldPage {
-            EditorialHeading(eyebrow: "The propagation fieldbook", title: "RootFugue", summary: "Small cuttings. Real observations.")
+            EditorialHeading(eyebrow: "The propagation fieldbook", title: "Root Fugue", summary: "Small cuttings. Real observations.")
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 8) {

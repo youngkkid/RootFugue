@@ -1,4 +1,6 @@
 import SwiftUI
+import WebKit
+import UIKit
 
 struct CompareView: View {
     @EnvironmentObject private var model: FieldbookModel
@@ -71,6 +73,7 @@ struct SettingsView: View {
     @AppStorage("inchUnits") private var inches = false
     @AppStorage("welcomeComplete") private var welcomeComplete = true
     @State private var confirm = false
+    @State private var policy: PolicyPresentation?
     var body: some View {
         FieldPage {
             EditorialHeading(eyebrow: "04 / Fieldbook preferences", title: "Settings", summary: "Make this fieldbook your own.")
@@ -85,15 +88,24 @@ struct SettingsView: View {
                 Label("\(model.trials.count) trials", systemImage: "leaf")
                 Label("\(model.trials.reduce(0) { $0 + $1.observations.count }) observations", systemImage: "book")
                 Divider()
-                Text("Records are stored only on this device. RootFugue has no account, analytics or network connection. Delete individual trials from their detail screens.").font(.subheadline).foregroundStyle(Theme.forest)
+                Text("Records are stored only on this device. Root Fugue has no account or analytics. Reading the online privacy policy is optional. Delete individual trials from their detail screens.").font(.subheadline).foregroundStyle(Theme.forest)
             }
             PaperBox {
                 FieldLabel(title: "Welcome guide")
                 Button("Replay onboarding") { confirm = true }.frame(minHeight: 44).accessibilityIdentifier("replayWelcome")
                 Text("Your trials and achievements will be kept.").font(.subheadline)
             }
-            Text("RootFugue · The propagation fieldbook · v1.0").font(.footnote).foregroundStyle(Theme.forest)
+            PaperBox {
+                FieldLabel(title: "Privacy")
+                Button { policy = .online } label: { Label("Privacy Policy", systemImage: "lock.shield").frame(minHeight: 44) }
+                    .accessibilityIdentifier("privacyPolicy")
+                Button("Read offline") { policy = .offline }.frame(minHeight: 44).accessibilityIdentifier("privacyOfflineEntry")
+                Text("The online policy opens only on request.").font(.caption).foregroundStyle(Theme.forest)
+            }
+            Text("Root Fugue · The propagation fieldbook · v1.0").font(.footnote).foregroundStyle(Theme.forest)
         }.toolbar(.hidden, for: .navigationBar)
+
+        .sheet(item: $policy) { choice in NavigationStack { AppPrivacyPolicyScreen(startOnline: choice == .online) } }
         .confirmationDialog("Replay the welcome guide?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Replay onboarding") { welcomeComplete = false }
             Button("Cancel", role: .cancel) {}
@@ -103,3 +115,205 @@ struct SettingsView: View {
 #Preview { NavigationStack { CompareView() }.environmentObject(FieldbookModel(repository: MemoryLedgerRepository(ledger: Ledger()))) }
 #Preview { NavigationStack { AwardsView() }.environmentObject(FieldbookModel(repository: MemoryLedgerRepository(ledger: Ledger()))) }
 #Preview { NavigationStack { SettingsView() }.environmentObject(FieldbookModel(repository: MemoryLedgerRepository(ledger: Ledger()))) }
+
+
+private enum PolicyPresentation: String, Identifiable {
+    case online, offline
+    var id: String { rawValue }
+}
+
+private enum PolicyState: Equatable { case loading, online, offline, unavailable }
+
+private struct PolicyRequest: Equatable {
+    var online: Bool
+    var serial = 0
+}
+
+private struct AppPrivacyPolicyScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var request: PolicyRequest
+    @State private var state: PolicyState = .loading
+
+    init(startOnline: Bool) { _request = State(initialValue: PolicyRequest(online: startOnline)) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            switch state {
+            case .loading:
+                HStack { ProgressView(); Text("Loading privacy policy…").font(.subheadline) }
+                    .frame(maxWidth: .infinity).padding(10)
+                    .accessibilityElement(children: .combine)
+            case .online:
+                HStack {
+                    Label("Online policy", systemImage: "lock.shield").font(.caption)
+                    Spacer()
+                    Button("Read offline") { change(online: false) }.font(.subheadline)
+                }.padding(12)
+            case .offline:
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Offline policy copy", systemImage: "doc.text").font(.subheadline.weight(.semibold))
+                    Text("The saved policy is available without a connection.").font(.caption)
+                    Button("View online policy") { change(online: true) }.font(.subheadline.weight(.semibold))
+                        .accessibilityIdentifier("privacyRetry")
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                    .accessibilityIdentifier("privacyOffline")
+            case .unavailable:
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Unable to display the privacy policy.").font(.headline)
+                    Button("Retry offline") { change(online: false) }
+                    Button("View online policy") { change(online: true) }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            }
+            PolicyWebView(request: request, state: $state)
+                .opacity(state == .unavailable ? 0 : 1)
+        }
+        .background(Color(uiColor: .systemBackground))
+        .foregroundStyle(Color(uiColor: .label))
+        .navigationTitle("Privacy Policy")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }.accessibilityIdentifier("privacyDone")
+            }
+        }
+    }
+
+    private func change(online: Bool) {
+        state = .loading
+        request = PolicyRequest(online: online, serial: request.serial + 1)
+    }
+}
+
+private struct PolicyWebView: UIViewRepresentable {
+    let request: PolicyRequest
+    @Binding var state: PolicyState
+
+    func makeCoordinator() -> Coordinator { Coordinator(state: $state) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = context.coordinator
+        web.allowsBackForwardNavigationGestures = false
+        web.accessibilityIdentifier = "privacyPolicyWebView"
+        context.coordinator.begin(request, in: web)
+        return web
+    }
+
+    func updateUIView(_ web: WKWebView, context: Context) {
+        if context.coordinator.lastRequest != request {
+            context.coordinator.begin(request, in: web)
+        }
+    }
+
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
+        private var state: Binding<PolicyState>
+        private let policyURL = URL(string: "https://youngkkid.github.io/ios-app-privacy-policies/root-fugue/")!
+        var lastRequest: PolicyRequest?
+        private var online = false
+        private var currentNavigation: WKNavigation?
+        private var generation = 0
+        private var offlineAttempted = false
+
+        init(state: Binding<PolicyState>) { self.state = state }
+
+        func begin(_ request: PolicyRequest, in web: WKWebView) {
+            generation += 1
+            lastRequest = request
+            online = request.online
+            offlineAttempted = false
+            currentNavigation = nil
+            web.stopLoading()
+            publish(.loading)
+            if online {
+                var policyRequest = URLRequest(url: policyURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+                policyRequest.httpMethod = "GET"
+                currentNavigation = web.load(policyRequest)
+            } else {
+                loadOffline(in: web)
+            }
+        }
+
+        private func publish(_ value: PolicyState) {
+            let epoch = generation
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.generation == epoch else { return }
+                self.state.wrappedValue = value
+            }
+        }
+
+        private func loadOffline(in web: WKWebView) {
+            generation += 1
+            online = false
+            offlineAttempted = true
+            currentNavigation = nil
+            web.stopLoading()
+            guard let data = NSDataAsset(name: "PrivacyPolicy"), let html = String(data: data.data, encoding: .utf8) else {
+                publish(.unavailable)
+                return
+            }
+            currentNavigation = web.loadHTMLString(html, baseURL: nil)
+            publish(.offline)
+        }
+
+        private func fail(in web: WKWebView) {
+            if online && !offlineAttempted { loadOffline(in: web) }
+            else { publish(.unavailable) }
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = action.request.url else { decisionHandler(.cancel); return }
+            if online && url == policyURL && action.targetFrame?.isMainFrame == true {
+                decisionHandler(.allow)
+                return
+            }
+            if !online && url.absoluteString == "about:blank" && action.targetFrame?.isMainFrame == true {
+                decisionHandler(.allow)
+                return
+            }
+            // Only explicit user link taps may leave the in-app policy. Automatic redirects never leave it.
+            if action.navigationType == .linkActivated && url.scheme?.lowercased() == "https" {
+                decisionHandler(.cancel)
+                UIApplication.shared.open(url)
+                return
+            }
+            decisionHandler(.cancel)
+            if online && action.targetFrame?.isMainFrame == true { loadOffline(in: webView) }
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            if !response.isForMainFrame { decisionHandler(.cancel); return }
+            if !online { decisionHandler(.allow); return }
+            guard response.response.url == policyURL,
+                  let http = response.response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode),
+                  response.canShowMIMEType else {
+                decisionHandler(.cancel)
+                loadOffline(in: webView)
+                return
+            }
+            decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard navigation === currentNavigation else { return }
+            publish(online ? .online : .offline)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            guard navigation === currentNavigation else { return }
+            fail(in: webView)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            guard navigation === currentNavigation else { return }
+            fail(in: webView)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            fail(in: webView)
+        }
+    }
+}

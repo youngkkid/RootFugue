@@ -3,7 +3,7 @@
 RootFugue is a private botanical fieldbook for plant propagation. It lets growers record a cutting, track milestones and observations, compare measured outcomes by propagation medium and earn meaningful local achievements. It never claims predictions or causal superiority of any medium.
 
 ## Run
-Open `RootFugue.xcodeproj` in Xcode, choose the shared **RootFugue** scheme and an iPhone simulator. The deployment target is iOS 18.0, tested with Xcode 27.3 SDK; only newer simulator runtimes are installed on the development Mac. On physical device choose your own development team. Bundle ID `com.fablebanyan.rootfugue`; display name RootFugue.
+Open `RootFugue.xcodeproj` in Xcode, choose the shared **RootFugue** scheme and an iPhone simulator. The deployment target is iOS 18.0, tested with Xcode 27.3 SDK; only newer simulator runtimes are installed on the development Mac. On physical device choose your own development team. Bundle ID `com.fablebanyan.rootfugue`; display name Root Fugue.
 
 ```sh
 xcodebuild -project RootFugue.xcodeproj -scheme RootFugue -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/rootfugue-debug CODE_SIGNING_ALLOWED=NO build
@@ -25,4 +25,7 @@ xcodebuild -project RootFugue.xcodeproj -scheme RootFugue -configuration Release
 - `RootFugueTests`, `RootFugueUITests`: automated checks.
 - `SPEC.md`: individual acceptance criteria; `QA.md`: actual verification results.
 
-Local data is stored in Application Support; preferences use UserDefaults. The privacy manifest declares the app's UserDefaults purpose. No network, ads, account, third-party SDKs, hidden features or requested permissions. Encryption flag matches this dependency-free app. The app icon is an original AI-designed vector composition rendered locally as an opaque 1024×1024 PNG; the separate generated bitmap was not installed because the file transfer to the Mac failed.
+Local data is stored in Application Support; preferences use UserDefaults. The privacy manifest declares the app's UserDefaults purpose. Core functionality is offline; the optional Privacy Policy viewer can request its public HTTPS page. No ads, account, third-party SDKs, hidden features or requested permissions. Encryption flag matches this dependency-free app. The app icon is an original AI-designed vector composition rendered locally as an opaque 1024×1024 PNG; the separate generated bitmap was not installed because the file transfer to the Mac failed.
+
+## Privacy policy
+Settings opens an in-app WKWebView at https://youngkkid.github.io/ios-app-privacy-policies/root-fugue/ only after an explicit selection. Read offline opens the byte-identical bundled policy without a network request. Failed navigation falls back to the local policy and allows retry. Website storage is nonpersistent, content JavaScript disabled, and only explicit HTTPS link taps may open the system browser. Core app records stay local; no account or tracking.

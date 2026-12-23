@@ -48,3 +48,8 @@ Repository packaging: QA evidence (logs, screenshots and result bundles) is reta
 - Independent compatibility check, iPad Air 11-inch (M4), iOS 26.5 simulator: exact unmodified Release app installed, launched and relaunched alive; core interaction flow **PASS** (24.551s): trial creation with keyboard, displayed trial, relaunch, Compare and Settings. No crash observed in these paths.
 - A nonfatal SwiftUI keyboard "Invalid frame dimension (negative or non-finite)" warning was logged; interaction and relaunch passed. Not an observed crash.
 - This is simulator compatibility smoke/interaction testing, not native iPad layout validation, exhaustive crash assurance, physical iPad testing, an iOS 18 runtime run (not installed), or App Store review. Temporary build and test outputs are not added to source control.
+
+## Display name and Settings Privacy Policy — 2026-12-23
+- Exact intended source: Debug simulator, Release simulator and unsigned generic iPhone Release builds **PASS**. Built display name Root Fugue; original bundle identifier, iOS 18.0 deployment target and UIDeviceFamily [1] verified.
+- Independent iOS 26.5 simulator UI check **PASS** (36.980s): opened Privacy Policy from Settings, verified automatically loaded bundled document and explicit Read offline path, closed the sheet and relaunched without a crash. Online entry fell back to the bundled policy on this simulator network; live in-app network delivery was not demonstrated. The exact public HTTPS endpoint separately returned HTTP 200 on standard TLS; bundled asset matches published policy bytes.
+- No physical device or iOS 18 runtime run, App Store review, or exhaustive network-failure testing is claimed.
